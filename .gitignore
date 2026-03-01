@@ -19,6 +19,7 @@ langgenius-openai_api_compatible_*.difypkg
 *.tar
 *.tar.gz
 pypiserver*.tar*
+packages.tar.gz
 
 # IDE
 .vscode/

@@ -12,6 +12,8 @@ PORT=8080
 PACKAGE_DIR="./wheels"
 CONTAINER_NAME="pypiserver"
 IMAGE="pypiserver/pypiserver:latest"
+# Dify Docker network name
+DIFY_NETWORK="docker_default"
 
 # Colors
 RED='\033[0;31m'
@@ -41,7 +43,7 @@ show_help() {
     echo "  restart   Restart pypiserver"
     echo "  status    Show pypiserver status"
     echo "  logs      Show pypiserver logs"
-    echo "  help      Show this help message"
+    echo "  pull      Force pull Docker image"
     echo ""
     echo "Examples:"
     echo "  $0              # Start pypiserver"
@@ -50,6 +52,18 @@ show_help() {
     echo "  $0 restart      # Restart pypiserver"
     echo "  $0 status       # Check status"
     echo "  $0 logs         # View logs"
+    echo "  $0 pull         # Force pull image"
+}
+
+pull_image() {
+    log_info "Pulling Docker image: $IMAGE"
+    docker pull $IMAGE
+    if [ $? -eq 0 ]; then
+        log_info "Image pulled successfully"
+    else
+        log_error "Failed to pull image"
+        exit 1
+    fi
 }
 
 start_server() {
@@ -74,14 +88,19 @@ start_server() {
         docker rm $CONTAINER_NAME 2>/dev/null || true
     fi
 
-    # Pull latest image
-    log_info "Pulling Docker image: $IMAGE"
-    docker pull $IMAGE
+    # Pull image only if not exists locally
+    if [ -z "$(docker images -q $IMAGE 2>/dev/null)" ]; then
+        log_info "Image not found locally, pulling: $IMAGE"
+        pull_image
+    else
+        log_info "Image already exists locally, skipping pull: $IMAGE"
+    fi
 
-    # Start container
+    # Start container with Dify network
     log_info "Starting container on port $PORT..."
     docker run -d \
         --name $CONTAINER_NAME \
+        --network $DIFY_NETWORK \
         -p $PORT:8080 \
         -v "$(pwd)/$PACKAGE_DIR:/data/packages" \
         $IMAGE \
@@ -146,6 +165,9 @@ case "${1:-start}" in
         ;;
     logs)
         show_logs
+        ;;
+    pull)
+        pull_image
         ;;
     help|--help|-h)
         show_help
